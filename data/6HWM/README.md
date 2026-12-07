@@ -19,7 +19,7 @@
 
 ## Provenance
 
-Dérivé de `Documents/Phd/OptiSANS/data/` :
+Dérivé de `Documents/Phd/Projects/OptiSANS/data/` :
 
 ```
 data/6hwm/6HWM.cif                 → 6HWM.cif (copie)
@@ -29,7 +29,7 @@ data/6HWM_H.pdb                    → 6HWM_H.pdb (copie)   ← protoné, prêt 
 
 Les intermédiaires de nettoyage/ajout d'hydrogènes (`6HWM_cleaned.pdb`,
 `6HWM_cleaned_patched.pdb`, `6HWM_from_cif.pdb`, `work_addh/`, `work_pdbfixer/`) sont
-restés dans `Documents/Phd/OptiSANS/data/6hwm/` et peuvent être régénérés avec
+restés dans `Documents/Phd/Projects/OptiSANS/data/6hwm/` et peuvent être régénérés avec
 `OptiSANS/data/clean_pdb.py`, `clean_with_pdbfixer.py` et `add_h.sh`.
 
 **Prérequis du pipeline** : l'entrée doit avoir tous les H explicites et protonés
@@ -44,7 +44,7 @@ pixi run matrix --pdb data/6HWM/6HWM_H.pdb \
   --mode complete --d2o-step 5 \
   --output 6HWM_18_aa_21_d2o.h5 \
   --threads 16 \
-  --pepsi /home/homero/Documents/Phd/OptiSANS/Pepsi-SANS-Linux/Pepsi-SANS
+  --pepsi /home/homero/Documents/Phd/Projects/OptiSANS/Pepsi-SANS-Linux/Pepsi-SANS
 ```
 
 Ajouter `--test-mode` pour un premier essai sur **un seul** patron (fichiers temporaires

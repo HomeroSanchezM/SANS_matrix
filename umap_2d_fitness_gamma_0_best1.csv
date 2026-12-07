@@ -1,0 +1,2 @@
+index,pattern,aa_groups,aa_residues,n_groups_deuterated,d2o_pct,deuterium_pct,nonlabile_deut_pct,ratio,product_areas,fitness_gamma_0,rg,umap_x,umap_y,selection
+856310,001100001001110010,TRP;THR;LYS;HIS;GLY;GLU/GLN;ARG,TRP;THR;LYS;HIS;GLY;GLU;GLN;ARG,7,75,38.9040,29.3797,2.736726e-02,3.784621e-05,3.784621e-05,21.3954,5.706127,14.495695,best-fitness 1

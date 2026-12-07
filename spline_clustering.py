@@ -1,3 +1,4 @@
+import csv
 import numpy as np
 import h5py
 import matplotlib as mpl
@@ -12,6 +13,62 @@ import matplotlib.colors as mcolors
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 H5_PATH = os.path.join(SCRIPT_DIR, "coef.h5")
+
+# ---------------------------------------------------------------------------
+# 18 groupes d'acides amines — ORDRE IDENTIQUE a main_matrix.py/read_matrix.py
+# (le bit i du pattern binaire correspond au groupe i de cette liste)
+# ---------------------------------------------------------------------------
+COMPLETE_GROUPS = [
+	{"label": "ALA", "residues": ["ALA"]},
+	{"label": "ARG", "residues": ["ARG"]},
+	{"label": "ASN/ASP", "residues": ["ASN", "ASP"]},
+	{"label": "CYS", "residues": ["CYS"]},
+	{"label": "GLU/GLN", "residues": ["GLU", "GLN"]},
+	{"label": "GLY", "residues": ["GLY"]},
+	{"label": "HIS", "residues": ["HIS"]},
+	{"label": "ILE", "residues": ["ILE"]},
+	{"label": "LEU", "residues": ["LEU"]},
+	{"label": "LYS", "residues": ["LYS"]},
+	{"label": "MET", "residues": ["MET"]},
+	{"label": "PHE", "residues": ["PHE"]},
+	{"label": "PRO", "residues": ["PRO"]},
+	{"label": "SER", "residues": ["SER"]},
+	{"label": "THR", "residues": ["THR"]},
+	{"label": "TRP", "residues": ["TRP"]},
+	{"label": "TYR", "residues": ["TYR"]},
+	{"label": "VAL", "residues": ["VAL"]},
+]
+
+
+def _pattern_from_aa_list(aa_string):
+	"""'GLY HIS LYS MET' -> pattern binaire 18 bits (bit i = groupe i)."""
+	n_bits = len(COMPLETE_GROUPS)
+	tokens = [t for t in aa_string.replace(",", " ").upper().split() if t]
+	bits = 0
+	unresolved = []
+	for tok in tokens:
+		idx = next((i for i, g in enumerate(COMPLETE_GROUPS)
+		            if tok in [r.upper() for r in g["residues"]]), None)
+		if idx is None:
+			unresolved.append(tok)
+		else:
+			bits |= (1 << idx)
+	if unresolved:
+		valid = sorted({r for g in COMPLETE_GROUPS for r in g["residues"]})
+		raise ValueError(f"AA inconnu(s) : {', '.join(unresolved)}. Valides : {', '.join(valid)}")
+	return format(bits, f"0{n_bits}b")
+
+
+def _aa_list_from_pattern(pattern):
+	"""Pattern binaire 18 bits -> (labels des groupes, codes residus etendus)."""
+	n_bits = len(COMPLETE_GROUPS)
+	labels, residues = [], []
+	for i, ch in enumerate(pattern):
+		if ch == "1":
+			g = COMPLETE_GROUPS[n_bits - 1 - i]
+			labels.append(g["label"])
+			residues.extend(g["residues"])
+	return labels, residues
 
 def _read_vector_from_h5(handle, key):
 	if key in handle:
@@ -42,6 +99,7 @@ def _plot_embedding(
 	noise_alpha=0.05,
 	cluster_alpha=0.6,
 	highlight_mask=None,   # boolean array, same length as embedding_2d
+	best_point_mask=None,   # single-point mask -> drawn bigger (s=120), black edge
 	legend_loc="upper right",
 	legend_fontsize=6,
 	legend_title_fontsize=7,
@@ -127,12 +185,17 @@ def _plot_embedding(
 			vmin=vmin,
 			vmax=vmax,
 		)
-		# Highlighted points on top
-		if has_hl:
+		# Highlighted points on top (the best point is drawn separately, bigger)
+		has_best = best_point_mask is not None and best_point_mask.any()
+		if has_best:
+			hl_inner = highlight_mask & (~best_point_mask)
+		else:
+			hl_inner = highlight_mask
+		if has_hl and hl_inner.any():
 			plt.scatter(
-				embedding_2d[highlight_mask, 0],
-				embedding_2d[highlight_mask, 1],
-				c=color_values[highlight_mask],
+				embedding_2d[hl_inner, 0],
+				embedding_2d[hl_inner, 1],
+				c=color_values[hl_inner],
 				s=40,
 				cmap=cmap,
 				alpha=0.9,
@@ -141,6 +204,20 @@ def _plot_embedding(
 				vmin=vmin,
 				vmax=vmax,
 				zorder=5,
+			)
+		if has_best:
+			plt.scatter(
+				embedding_2d[best_point_mask, 0],
+				embedding_2d[best_point_mask, 1],
+				c=color_values[best_point_mask],
+				s=120,
+				cmap=cmap,
+				alpha=1.0,
+				edgecolors="black",
+				linewidths=1.0,
+				vmin=vmin,
+				vmax=vmax,
+				zorder=6,
 			)
 		cbar = plt.colorbar(scatter, orientation="horizontal", pad=0.1, shrink=0.8)
 		cbar.set_label(cbar_label)
@@ -206,6 +283,28 @@ def _parse_args():
 		default="leaf",
 		help="HDBSCAN cluster_selection_method ('leaf' usually yields more clusters)",
 	)
+	parser.add_argument(
+		"--fitness-col", dest="fitness_col", default=None,
+		help="Dataset utilise pour --best-fitness (defaut: auto -> fitness_gamma_0, "
+		     "fitness, product_areas).")
+	parser.add_argument(
+		"--best-fitness", "--best_fitness", dest="best_fitness", type=int, default=None,
+		metavar="N",
+		help="Surligne les N courbes de fitness la plus haute (N=1 -> un seul point).")
+	parser.add_argument(
+		"--highlight-aa", "--highlight_aa", dest="highlight_aa", default=None,
+		metavar="AAS",
+		help="Liste d'AA a surligner, ex: 'GLY HIS LYS MET' (pattern 18 bits reconstruit).")
+	parser.add_argument(
+		"--highlight-d2o", dest="highlight_d2o", type=int, default=None, metavar="PCT",
+		help="Restreint le surlignage au %D2O donne (ex: 100).")
+	parser.add_argument(
+		"--csv-out", dest="csv_out", default=None, metavar="FICHIER.csv",
+		help="CSV des points surlignes (pattern binaire + acides amines). "
+		     "Defaut: umap_2d_<color><suffix>.csv a cote de la matrice.")
+	parser.add_argument(
+		"--out-suffix", dest="out_suffix", default=None, metavar="STR",
+		help="Suffixe ajoute au nom du PNG UMAP (ex: best1).")
 	parser.add_argument(
 		"--color",
 		default="d2o_pct",
@@ -290,6 +389,68 @@ def main():
 				print(f"Warning: pattern '{query}' not found — no points highlighted.")
 			else:
 				print(f"Pattern '{query}': {n_match} matching points will be highlighted.")
+
+		# ---- filtre %D2O (applique a --pattern et --highlight-aa) -------------
+		d2o_filter = None
+		if args.highlight_d2o is not None:
+			d2o_vec = _read_vector_from_h5(f, "d2o_pct").reshape(-1).astype(int)
+			d2o_filter = d2o_vec == int(args.highlight_d2o)
+			print(f"Filter %D2O = {args.highlight_d2o}: {int(d2o_filter.sum())} courbes.")
+
+		# ---- surlignage par liste d'acides amines -----------------------------
+		title_hl = None
+		best_point_mask = None
+		fit_col = None
+		sel_idx = []
+		sel_mode = None
+		if args.highlight_aa is not None:
+			pat = _pattern_from_aa_list(args.highlight_aa)
+			aa_mask = patterns_str == pat
+			if d2o_filter is not None:
+				aa_mask = aa_mask & d2o_filter
+			title_hl = f"pattern {pat} ({args.highlight_aa})"
+			if args.highlight_d2o is not None:
+				title_hl += f" @ {args.highlight_d2o}% D2O"
+			print(f"Highlight AA '{args.highlight_aa}' -> pattern {pat}: "
+			      f"{int(aa_mask.sum())} point(s).")
+			highlight_mask = aa_mask if highlight_mask is None else (highlight_mask | aa_mask)
+			if int(aa_mask.sum()) == 1:
+				best_point_mask = aa_mask.copy()
+				print("   -> un seul point selectionne : marqueur agrandi (s=120)")
+			if aa_mask.any():
+				sel_idx = [int(i) for i in np.where(aa_mask)[0]]
+				sel_mode = title_hl
+
+		# ---- surlignage top-N fitness ----------------------------------------
+		if args.best_fitness is not None:
+			col = args.fitness_col
+			if col is None:
+				for cand in ("fitness_gamma_0", "fitness", "product_areas"):
+					if cand in f:
+						col = cand
+						break
+			if col is None or col not in f:
+				raise KeyError(f"Colonne de fitness introuvable ({col}). Utiliser --fitness-col.")
+			fit = np.asarray(f[col], dtype=np.float64).reshape(-1)
+			print(f"Fitness column : {col}")
+			fit_ok = np.where(np.isnan(fit), -np.inf, fit)
+			n_valid = int(np.sum(np.isfinite(fit_ok)))
+			n_top = int(min(args.best_fitness, n_valid))
+			top_idx = np.argpartition(fit_ok, -n_top)[-n_top:]
+			top_mask = np.zeros(len(fit), dtype=bool)
+			top_mask[top_idx] = True
+			best_point_mask = np.zeros(len(fit), dtype=bool)
+			best_idx = int(top_idx[np.argmax(fit[top_idx])])
+			best_point_mask[best_idx] = True
+			highlight_mask = top_mask if highlight_mask is None else (highlight_mask | top_mask)
+			title_hl = (f"top {n_top} fitness" if n_top > 1 else "best fitness point")
+			fit_col = col
+			sel_idx = [int(i) for i in top_idx[np.argsort(-fit[top_idx])]]
+			sel_mode = f"best-fitness {n_top}"
+			d2o_vec_all = _read_vector_inline = np.asarray(f["d2o_pct"]).reshape(-1).astype(int)
+			for i in np.sort(top_idx)[::-1]:
+				print(f"   idx={int(i):8d}  pattern={patterns_str[i]}  "
+				      f"%D2O={int(d2o_vec_all[i]):3d}  {col}={fit[i]:.6e}")
 
 		pca_2d = None
 		tsne_2d = None
@@ -383,18 +544,60 @@ def main():
 			else:
 				print("Using cached UMAP (2D) from HDF5...")
 			print(f"Saving UMAP plot colored by {args.color}...")
+			suffix = f"_{args.out_suffix}" if args.out_suffix else ""
+			title_umap = f"UMAP (2D) colored by {args.color}"
+			if title_hl:
+				title_umap += f"\nhighlighted: {title_hl}"
 			_plot_embedding(
 				umap_2d,
 				color_values,
-				f"UMAP (2D) colored by {args.color}",
+				title_umap,
 				args.color,
-				os.path.join(out_dir, f"umap_2d_{args.color}.png"),
+				os.path.join(out_dir, f"umap_2d_{args.color}{suffix}.png"),
 				xlabel="UMAP 1",
 				ylabel="UMAP 2",
 				hide_ticks=True,
 				cmap=args.cmap,
 				highlight_mask=highlight_mask if highlight_mask is not None else None,
+				best_point_mask=best_point_mask,
 			)
+
+			# ---- CSV des points surlignes (pattern binaire + acides amines) ----
+			if sel_idx:
+				rows_idx = sorted(sel_idx)
+				fit_name = fit_col if fit_col else args.color
+				d2o_row = np.asarray(f["d2o_pct"])[rows_idx].astype(int)
+				fit_row = np.asarray(f[fit_name])[rows_idx]
+				deut_row = np.asarray(f["deuterium_pct"])[rows_idx] if "deuterium_pct" in f else [np.nan] * len(rows_idx)
+				nld_row = np.asarray(f["nonlabile_deut_pct"])[rows_idx] if "nonlabile_deut_pct" in f else [np.nan] * len(rows_idx)
+				rat_row = np.asarray(f["ratio"])[rows_idx] if "ratio" in f else [np.nan] * len(rows_idx)
+				pa_row = np.asarray(f["product_areas"])[rows_idx] if "product_areas" in f else [np.nan] * len(rows_idx)
+				rg_row = np.asarray(f["rg"])[rows_idx] if "rg" in f else [np.nan] * len(rows_idx)
+				csv_path = (args.csv_out if args.csv_out
+				            else os.path.join(out_dir, f"umap_2d_{args.color}{suffix}.csv"))
+				header = ["index", "pattern", "aa_groups", "aa_residues", "n_groups_deuterated",
+				          "d2o_pct", "deuterium_pct", "nonlabile_deut_pct", "ratio",
+				          "product_areas", fit_name, "rg", "umap_x", "umap_y", "selection"]
+				with open(csv_path, "w", newline="", encoding="utf-8") as fh:
+					w = csv.writer(fh)
+					w.writerow(header)
+					for k, i in enumerate(rows_idx):
+						labels, residues = _aa_list_from_pattern(patterns_str[i])
+						w.writerow([
+						    int(i), patterns_str[i], ";".join(labels), ";".join(residues),
+						    len(labels), int(d2o_row[k]),
+						    f"{float(deut_row[k]):.4f}", f"{float(nld_row[k]):.4f}",
+						    f"{float(rat_row[k]):.6e}", f"{float(pa_row[k]):.6e}",
+						    f"{float(fit_row[k]):.6e}", f"{float(rg_row[k]):.4f}",
+						    f"{float(umap_2d[i, 0]):.6f}", f"{float(umap_2d[i, 1]):.6f}",
+						    sel_mode or "",
+						])
+				print(f"CSV des points surlignes : {csv_path}")
+				print(f"   {'idx':>8s}  {'pattern':18s}  {'acides amines':28s}  D2O%   fitness")
+				for k, i in enumerate(rows_idx):
+					labels, _ = _aa_list_from_pattern(patterns_str[i])
+					print(f"   {int(i):8d}  {patterns_str[i]:18s}  {'+'.join(labels):28s}  "
+					      f"{int(d2o_row[k]):4d}  {float(fit_row[k]):.6e}")
 
 		if run_umap_clusters:
 			umap_5d = None

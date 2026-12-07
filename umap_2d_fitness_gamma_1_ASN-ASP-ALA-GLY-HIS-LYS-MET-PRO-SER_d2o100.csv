@@ -1,0 +1,2 @@
+index,pattern,aa_groups,aa_residues,n_groups_deuterated,d2o_pct,deuterium_pct,nonlabile_deut_pct,ratio,product_areas,fitness_gamma_1,rg,umap_x,umap_y,selection
+171560,000011011001100101,SER;PRO;MET;LYS;HIS;GLY;ASN/ASP;ALA,SER;PRO;MET;LYS;HIS;GLY;ASN;ASP;ALA,8,100,53.3811,39.4544,1.280302e-01,1.718469e-06,2.200159e-07,8.5465,11.980216,-2.363209,pattern 000011011001100101 (ASN ASP ALA GLY HIS LYS MET PRO SER) @ 100% D2O

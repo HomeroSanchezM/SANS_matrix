@@ -1,0 +1,2 @@
+index,pattern,aa_groups,aa_residues,n_groups_deuterated,d2o_pct,deuterium_pct,nonlabile_deut_pct,ratio,product_areas,fitness_gamma_0,rg,umap_x,umap_y,selection
+19500,000000011001100000,MET;LYS;HIS;GLY,MET;LYS;HIS;GLY,4,100,40.9324,23.2868,3.099457e-01,4.200891e-07,4.200891e-07,14.7182,8.775113,1.150881,pattern 000000011001100000 (GLY HIS LYS MET) @ 100% D2O

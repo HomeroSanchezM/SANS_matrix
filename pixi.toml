@@ -27,6 +27,7 @@ cuml = "26.06.*"
 # gemmi : absent de l'env de javier, mais requis par main_matrix.py (parsing PDB
 # + deuteration). Ajoute ici pour que l'env couvre tout le pipeline.
 gemmi = "0.7.*"
+multimethod = "<2"
 
 [tasks]
 # --- matrice brute (Pepsi-SANS) --------------------------------------------
