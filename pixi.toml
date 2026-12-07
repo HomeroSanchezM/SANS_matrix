@@ -28,10 +28,13 @@ cuml = "26.06.*"
 # + deuteration). Ajoute ici pour que l'env couvre tout le pipeline.
 gemmi = "0.7.*"
 multimethod = "<2"
+# pyyaml : requis par le package copie d'OptiSANS v0.2 (optisans/deuterpdb/policy.py)
+pyyaml = "*"
 
 [tasks]
 # --- matrice brute (Pepsi-SANS) --------------------------------------------
-# usage : pixi run matrix --pdb ../data/6HWM/6HWM_H.pdb --mode complete ...
+# usage : pixi run matrix --pdb data/6HWM/6HWM_H.pdb --mode complete ...
+# (Pepsi-SANS par defaut : ../../Software/Pepsi-SANS-Linux/Pepsi-SANS, override avec --pepsi)
 matrix = "python main_matrix.py"
 
 # --- ajustement B-spline + export compact ---------------------------------
