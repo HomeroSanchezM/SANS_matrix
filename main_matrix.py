@@ -122,9 +122,9 @@ def generate_percentages(step: int) -> List[int]:
 # ----------------------------------------------------------------------
 # Pepsi-SANS (parallel)
 # ----------------------------------------------------------------------
-def _run_pepsi_job(job: Tuple[Path, float, Path, str, float]) -> Tuple[Path, int, str]:
-    pdb_path, d2o_fraction, dat_path, pepsi_bin, conc = job
-    return run_pepsi_sans(pdb_path, dat_path, d2o_fraction, pepsi_bin, conc=conc)
+def _run_pepsi_job(job: Tuple[Path, float, Path, str, float, float]) -> Tuple[Path, int, str]:
+    pdb_path, d2o_fraction, dat_path, pepsi_bin, conc, max_q = job
+    return run_pepsi_sans(pdb_path, dat_path, d2o_fraction, pepsi_bin, conc=conc, max_q=max_q)
 
 
 def run_all_jobs(jobs: List[Tuple], n_threads: int) -> None:
@@ -316,6 +316,10 @@ def main():
                         help="Path to the Pepsi-SANS executable")
     parser.add_argument("--conc", type=float, default=2.5,
                         help="Pepsi-SANS concentration passed as --conc (default: 2.5, as OptiSANS)")
+    parser.add_argument("--pepsi-max-q", type=float, default=0.32,
+                        help="Maximum q simulated by Pepsi-SANS, passed as -ms "
+                             "(default: 0.32, as the historical script; high-q points are "
+                             "not used — the fitness stays on q <= --q-max-fitness)")
     parser.add_argument("--policy-ini", default=None,
                         help="Optional OptiSANS-style INI with [DEUTERPDB.*] overrides for the deuteration policy")
     parser.add_argument("--work-dir", default=".", help="Directory for temporary folders")
@@ -394,7 +398,8 @@ def main():
             pdb_path = pdb_dir / f"{pct}.pdb"
             result.write_pdb(str(pdb_path))
             dat_path = simul_dir / f"{pct}.dat"
-            jobs.append((pdb_path, pct / 100.0, dat_path, args.pepsi, args.conc))
+            jobs.append((pdb_path, pct / 100.0, dat_path, args.pepsi, args.conc,
+                         args.pepsi_max_q))
         log.info("  pattern %s: non-labile D = %.2f%% (constant for the pattern)",
                  pat_str, nl_deut_pct)
 
