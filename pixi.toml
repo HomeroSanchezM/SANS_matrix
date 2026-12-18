@@ -30,6 +30,12 @@ gemmi = "0.7.*"
 multimethod = "<2"
 # pyyaml : requis par le package copie d'OptiSANS v0.2 (optisans/deuterpdb/policy.py)
 pyyaml = "*"
+# pdbfixer + openmm : protonation de secours (fallback pdbfixer quand gmx est
+# indisponible) dans optisans/deuterpdb/protonate.py — requis pour les PDB
+# d'entree SANS SANS hydrogènes (ex. data/Conformation0000010.pdb), avec
+# protonation = auto (defaut OptiSANS).
+pdbfixer = "*"
+openmm = "*"
 
 [tasks]
 # --- matrice brute (Pepsi-SANS) --------------------------------------------
